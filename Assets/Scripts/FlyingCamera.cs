@@ -4,6 +4,9 @@ using UnityEngine;
 public class FlyingCamera : MonoBehaviour
 {
     [SerializeField] private float _moveSpeed = 10f;
+    [SerializeField] private float _minMoveSpeed = 1f;
+    [SerializeField] private float _maxMoveSpeed = 50f;
+    [SerializeField] private float _speedScrollStep = 2f;
     [SerializeField] private float _moveSmoothTime = 0.1f;
     [SerializeField] private float _mouseSensitivity = 2f;
     [SerializeField] private float _rotationSmoothTime = 0.05f;
@@ -32,8 +35,18 @@ public class FlyingCamera : MonoBehaviour
 
     private void Update()
     {
+        HandleSpeedScroll();
         HandleRotation();
         HandleMovement();
+    }
+
+    private void HandleSpeedScroll()
+    {
+        float scroll = Input.mouseScrollDelta.y;
+        if (scroll != 0f)
+        {
+            _moveSpeed = Mathf.Clamp(_moveSpeed + scroll * _speedScrollStep, _minMoveSpeed, _maxMoveSpeed);
+        }
     }
 
     private void HandleRotation()

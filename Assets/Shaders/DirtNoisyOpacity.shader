@@ -3,12 +3,14 @@ Shader "Custom/DirtNoisyOpacity"
     Properties
     {
         _MainTex ("Texture", 2D) = "white" {}
+        _CleanMap ("Clean Map", 2D) = "black" {}
         _DirtColor ("Dirt Color", Color) = (0.28, 0.2, 0.12, 1)
         _SecondaryColor ("Secondary Color", Color) = (0.16, 0.11, 0.06, 1)
         _NoiseScale ("Noise Scale", Float) = 12.0
         _Opacity ("Opacity", Float) = 0.85
         _Cutoff ("Cutoff", Float) = 0.35
         _Softness ("Softness", Float) = 0.25
+        _UseCleanVolume ("Use Clean Volume", Float) = 1.0
     }
 
     SubShader
@@ -23,6 +25,7 @@ Shader "Custom/DirtNoisyOpacity"
         Blend SrcAlpha OneMinusSrcAlpha
         ZWrite Off
         Cull Back
+        Offset -1, -1
 
         Pass
         {
@@ -42,10 +45,16 @@ Shader "Custom/DirtNoisyOpacity"
             {
                 float4 positionHCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
             };
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
+            TEXTURE3D(_CleanVolume);
+            SAMPLER(sampler_CleanVolume);
+
+            float3 _CleanVolumeMin;
+            float3 _CleanVolumeSize;
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
@@ -55,6 +64,7 @@ Shader "Custom/DirtNoisyOpacity"
                 float _Opacity;
                 float _Cutoff;
                 float _Softness;
+                float _UseCleanVolume;
             CBUFFER_END
 
             float Hash21(float2 p)
@@ -95,6 +105,7 @@ Shader "Custom/DirtNoisyOpacity"
             {
                 Varyings OUT;
                 OUT.positionHCS = TransformObjectToHClip(IN.positionOS.xyz);
+                OUT.positionWS = TransformObjectToWorld(IN.positionOS.xyz);
                 OUT.uv = TRANSFORM_TEX(IN.uv, _MainTex);
                 return OUT;
             }
@@ -109,7 +120,9 @@ Shader "Custom/DirtNoisyOpacity"
                 half3 finalColor = texColor.rgb * dirt;
 
                 float alphaMask = smoothstep(_Cutoff, _Cutoff + _Softness, noise);
-                half finalAlpha = saturate(alphaMask * _Opacity * texColor.a);
+                float3 volumeUvw = (IN.positionWS - _CleanVolumeMin) / _CleanVolumeSize;
+                half cleanValue = SAMPLE_TEXTURE3D(_CleanVolume, sampler_CleanVolume, volumeUvw).r * _UseCleanVolume;
+                half finalAlpha = saturate(alphaMask * _Opacity * texColor.a * (1.0 - cleanValue));
 
                 return half4(finalColor, finalAlpha);
             }
