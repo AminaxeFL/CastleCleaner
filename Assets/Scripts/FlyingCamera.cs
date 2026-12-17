@@ -52,8 +52,17 @@ public class FlyingCamera : MonoBehaviour
     {
         float horizontal = Input.GetAxisRaw("Horizontal");
         float vertical = Input.GetAxisRaw("Vertical");
+        float upDown = 0f;
+        if (Input.GetKey(KeyCode.Space))
+        {
+            upDown += 1f;
+        }
+        if (Input.GetKey(KeyCode.LeftShift))
+        {
+            upDown -= 1f;
+        }
 
-        Vector3 targetDirection = (transform.forward * vertical + transform.right * horizontal).normalized;
+        Vector3 targetDirection = (transform.forward * vertical + transform.right * horizontal + Vector3.up * upDown).normalized;
         Vector3 targetVelocity = targetDirection * _moveSpeed;
 
         _currentVelocity = Vector3.SmoothDamp(_currentVelocity, targetVelocity, ref _velocityRef, _moveSmoothTime);
