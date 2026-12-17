@@ -73,3 +73,17 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+*.fbx
+*.obj
+*.blend
+*.dae
+*.3ds
+*.max
+*.ma
+*.mb
+*.glb
+*.gltf
+*.stl
+*.ply
+*.abc
