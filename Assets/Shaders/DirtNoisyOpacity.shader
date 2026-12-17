@@ -6,6 +6,10 @@ Shader "Custom/DirtNoisyOpacity"
         _CleanMap ("Clean Map", 2D) = "black" {}
         _DirtColor ("Dirt Color", Color) = (0.28, 0.2, 0.12, 1)
         _SecondaryColor ("Secondary Color", Color) = (0.16, 0.11, 0.06, 1)
+        _ThirdColor ("Third Color", Color) = (0.36, 0.28, 0.18, 1)
+        _FourthColor ("Fourth Color", Color) = (0.11, 0.08, 0.04, 1)
+        _DroolColor ("Drool Color", Color) = (0.85, 0.95, 1.0, 1)
+        _DroolOpacity ("Drool Opacity", Float) = 0.5
         _NoiseScale ("Noise Scale", Float) = 12.0
         _Opacity ("Opacity", Float) = 0.85
         _Cutoff ("Cutoff", Float) = 0.35
@@ -60,6 +64,10 @@ Shader "Custom/DirtNoisyOpacity"
                 float4 _MainTex_ST;
                 half4 _DirtColor;
                 half4 _SecondaryColor;
+                half4 _ThirdColor;
+                half4 _FourthColor;
+                half4 _DroolColor;
+                float _DroolOpacity;
                 float _NoiseScale;
                 float _Opacity;
                 float _Cutoff;
@@ -116,15 +124,34 @@ Shader "Custom/DirtNoisyOpacity"
                 float noise = FbmNoise(IN.uv * _NoiseScale);
                 float detailNoise = FbmNoise(IN.uv * (_NoiseScale * 2.5) + 17.3);
 
-                half3 dirt = lerp(_SecondaryColor.rgb, _DirtColor.rgb, detailNoise);
+                half3 dirt = _DirtColor.rgb;
+                if (detailNoise < 0.25)
+                {
+                    dirt = _FourthColor.rgb;
+                }
+                else if (detailNoise < 0.5)
+                {
+                    dirt = _SecondaryColor.rgb;
+                }
+                else if (detailNoise > 0.75)
+                {
+                    dirt = _ThirdColor.rgb;
+                }
                 half3 finalColor = texColor.rgb * dirt;
 
-                float alphaMask = smoothstep(_Cutoff, _Cutoff + _Softness, noise);
+                float alphaMask = step(_Cutoff, noise);
                 float3 volumeUvw = (IN.positionWS - _CleanVolumeMin) / _CleanVolumeSize;
                 half cleanValue = SAMPLE_TEXTURE3D(_CleanVolume, sampler_CleanVolume, volumeUvw).r * _UseCleanVolume;
-                half finalAlpha = saturate(alphaMask * _Opacity * texColor.a * (1.0 - cleanValue));
+                half dirtAlpha = saturate(alphaMask * _Opacity * texColor.a * (1.0 - cleanValue));
 
-                return half4(finalColor, finalAlpha);
+                float2 droolUv = float2(IN.uv.x * 6.0, IN.uv.y * 1.2) * _NoiseScale + float2(0.0, _Time.y * 0.08);
+                float droolNoise = step(0.68, FbmNoise(droolUv));
+                half droolMask = saturate(cleanValue * 2.0) * droolNoise * _DroolOpacity * _UseCleanVolume;
+
+                half3 combinedColor = lerp(finalColor, _DroolColor.rgb, droolMask);
+                half finalAlpha = saturate(max(dirtAlpha, droolMask));
+
+                return half4(combinedColor, finalAlpha);
             }
             ENDHLSL
         }

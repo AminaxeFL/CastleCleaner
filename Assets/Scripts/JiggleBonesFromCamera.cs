@@ -12,6 +12,8 @@ public class JiggleBonesFromCamera : MonoBehaviour
     [SerializeField] private float _dirtFadeSpeed = 0.5f;
     [SerializeField] private float _tailWaveSpeed = 12f;
     [SerializeField] private float _tailWaveAmplitude = 25f;
+    [SerializeField] private float _cameraShakeStrength = 0.08f;
+    [SerializeField] private float _rotationShakeStrength = 12f;
     [SerializeField] private LayerMask _collisionMask = ~0;
 
     private Transform[] _bones;
@@ -20,6 +22,12 @@ public class JiggleBonesFromCamera : MonoBehaviour
     private Vector3[] _angularOffsets;
     private Vector3[] _angularVelocities;
     private Quaternion _lastCameraRotation;
+    private bool _isTouchingObject;
+    private Vector3 _cameraShakeOffset;
+    private Vector3 _cameraShakeVelocity;
+    private Quaternion _lastShakeRotation = Quaternion.identity;
+
+    public bool IsTouchingObject => _isTouchingObject;
 
     private void Awake()
     {
@@ -46,13 +54,13 @@ public class JiggleBonesFromCamera : MonoBehaviour
             }
         }
 
-        _lastCameraRotation = _cameraTransform.rotation;
+        _lastCameraRotation = transform.rotation;
     }
 
     private void LateUpdate()
     {
         float deltaTime = Time.deltaTime;
-        Quaternion currentCameraRotation = _cameraTransform.rotation;
+        Quaternion currentCameraRotation = transform.rotation;
         Quaternion cameraDelta = currentCameraRotation * Quaternion.Inverse(_lastCameraRotation);
         _lastCameraRotation = currentCameraRotation;
 
@@ -79,16 +87,36 @@ public class JiggleBonesFromCamera : MonoBehaviour
             }
         }
 
+        bool canLmb = _isTouchingObject;
+        _isTouchingObject = false;
+
+        if (canLmb && Input.GetMouseButton(0))
+        {
+            Vector3 whipDir = (_cameraTransform.up + _cameraTransform.right * Mathf.Sin(Time.time * _tailWaveSpeed)).normalized;
+            _cameraShakeVelocity += whipDir * (_cameraShakeStrength * deltaTime * 60f);
+        }
+
+        _cameraTransform.position -= _cameraShakeOffset;
+        _cameraTransform.localRotation *= Quaternion.Inverse(_lastShakeRotation);
+        Vector3 shakeSpring = -_stiffness * _cameraShakeOffset - _damping * _cameraShakeVelocity;
+        _cameraShakeVelocity += shakeSpring * deltaTime;
+        _cameraShakeOffset += _cameraShakeVelocity * deltaTime;
+        _cameraTransform.position += _cameraShakeOffset;
+        _lastShakeRotation = Quaternion.Euler(_cameraShakeOffset.y * _rotationShakeStrength, -_cameraShakeOffset.x * _rotationShakeStrength, 0f);
+        _cameraTransform.localRotation *= _lastShakeRotation;
+
         for (int i = 0; i < _bones.Length; i++)
         {
             Vector3 localImpulse = _bones[i].InverseTransformDirection(cameraImpulse);
             _angularVelocities[i] -= localImpulse;
 
-            float currentStiffness = Input.GetMouseButton(0) ? _stiffness * 30f : _stiffness;
-            if (Input.GetMouseButtonDown(0))
+            float currentStiffness = canLmb && Input.GetMouseButton(0) ? _stiffness * 30f : _stiffness;
+            if (canLmb && Input.GetMouseButtonDown(0))
             {
                 float chainFactor = (float)(i + 1) / _bones.Length;
-                _angularVelocities[i].x += _tailWaveAmplitude * chainFactor * _tailWaveSpeed;
+                float whip = _tailWaveAmplitude * _tailWaveSpeed * chainFactor;
+                _angularVelocities[i].x -= whip;
+                _angularVelocities[i].y += Mathf.Sin(i * 1.1f) * whip * 0.35f;
             }
 
             Vector3 springForce = -currentStiffness * _angularOffsets[i] - _damping * _angularVelocities[i];
@@ -121,6 +149,7 @@ public class JiggleBonesFromCamera : MonoBehaviour
                 other, other.transform.position, other.transform.rotation,
                 out Vector3 direction, out float distance))
             {
+                _isTouchingObject = true;
                 Vector3 localPush = bone.InverseTransformDirection(direction * distance);
                 Vector3 boneAxis = index < _bones.Length - 1 ? _bones[index + 1].localPosition.normalized : Vector3.up;
                 Vector3 bendAxis = Vector3.Cross(boneAxis, localPush);

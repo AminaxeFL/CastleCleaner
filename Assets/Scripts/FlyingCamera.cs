@@ -10,6 +10,8 @@ public class FlyingCamera : MonoBehaviour
     [SerializeField] private float _moveSmoothTime = 0.1f;
     [SerializeField] private float _mouseSensitivity = 2f;
     [SerializeField] private float _rotationSmoothTime = 0.05f;
+    [SerializeField] private float _maxRadiusFromOrigin = 25f;
+    [SerializeField] private float _boundaryForce = 15f;
 
     private CharacterController _controller;
     private Vector3 _currentVelocity;
@@ -36,7 +38,10 @@ public class FlyingCamera : MonoBehaviour
     private void Update()
     {
         HandleSpeedScroll();
-        HandleRotation();
+        if (!Input.GetMouseButton(1))
+        {
+            HandleRotation();
+        }
         HandleMovement();
     }
 
@@ -79,6 +84,14 @@ public class FlyingCamera : MonoBehaviour
         Vector3 targetVelocity = targetDirection * _moveSpeed;
 
         _currentVelocity = Vector3.SmoothDamp(_currentVelocity, targetVelocity, ref _velocityRef, _moveSmoothTime);
+        float distFromOrigin = transform.position.magnitude;
+        if (distFromOrigin > _maxRadiusFromOrigin)
+        {
+            Vector3 inwardDir = -transform.position / distFromOrigin;
+            float excess = distFromOrigin - _maxRadiusFromOrigin;
+            _currentVelocity += inwardDir * (excess * _boundaryForce * Time.deltaTime);
+        }
+
         _controller.Move(_currentVelocity * Time.deltaTime);
     }
 }
